@@ -1,3 +1,4 @@
+import type { PoolClient } from "pg";
 import pool from "../../config/db.js";
 import type { CreateEventInput } from "./event.validation.js";
 
@@ -99,8 +100,39 @@ const findByIdWithOrganizer = async (
     return result.rows[0];
 };
 
+const findByIdForUpdate = async (
+    client: PoolClient,
+    id: number,
+): Promise<Event | undefined> => {
+    const result = await client.query<Event>(
+        `SELECT ${EVENT_COLUMNS}
+         FROM events
+         WHERE id = $1
+         FOR UPDATE`,
+        [id],
+    );
+
+    return result.rows[0];
+};
+
+const decrementAvailableSeats = async (
+    client: PoolClient,
+    id: number,
+    seats: number,
+): Promise<void> => {
+    await client.query(
+        `UPDATE events
+         SET available_seats = available_seats - $1,
+             updated_at = NOW()
+         WHERE id = $2`,
+        [seats, id],
+    );
+};
+
 export const eventRepository = {
     createEvent,
     findAll,
     findByIdWithOrganizer,
+    findByIdForUpdate,
+    decrementAvailableSeats,
 };
