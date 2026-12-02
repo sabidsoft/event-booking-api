@@ -13,3 +13,17 @@ export const signToken = (payload: AuthPayload): string => {
         expiresIn: env.JWT_EXPIRES_IN as SignOptions["expiresIn"],
     });
 };
+
+export const verifyToken = (token: string): AuthPayload => {
+    const decoded = jwt.verify(token, env.JWT_SECRET);
+
+    if (
+        typeof decoded !== "object" ||
+        typeof decoded.id !== "number" ||
+        (decoded.role !== "attendee" && decoded.role !== "organizer")
+    ) {
+        throw new Error("Invalid token payload");
+    }
+
+    return { id: decoded.id, role: decoded.role };
+};
