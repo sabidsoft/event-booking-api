@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
 import sendResponse from "../../utils/sendResponse.js";
 import { authService } from "./auth.service.js";
-import type { SignupInput } from "./auth.validation.js";
+import type { LoginInput, SignupInput } from "./auth.validation.js";
 
 const signup = async (req: Request, res: Response): Promise<void> => {
     const user = await authService.signup(req.body as SignupInput);
@@ -13,6 +13,17 @@ const signup = async (req: Request, res: Response): Promise<void> => {
     });
 };
 
+const login = async (req: Request, res: Response): Promise<void> => {
+    const result = await authService.login(req.body as LoginInput);
+
+    sendResponse(res, {
+        statusCode: 200,
+        message: "Login successful",
+        data: result,
+    });
+};
+
 export const authController = {
     signup,
+    login,
 };

@@ -12,9 +12,24 @@ export interface PublicUser {
     updated_at: Date;
 }
 
+export interface UserWithPassword extends PublicUser {
+    password: string;
+}
+
 const isEmailTaken = async (email: string): Promise<boolean> => {
     const result = await pool.query("SELECT 1 FROM users WHERE email = $1", [email]);
     return (result.rowCount ?? 0) > 0;
+};
+
+const findByEmail = async (email: string): Promise<UserWithPassword | undefined> => {
+    const result = await pool.query<UserWithPassword>(
+        `SELECT id, name, email, password, role, created_at, updated_at
+         FROM users
+         WHERE email = $1`,
+        [email],
+    );
+
+    return result.rows[0];
 };
 
 const createUser = async (user: SignupInput): Promise<PublicUser> => {
@@ -30,5 +45,6 @@ const createUser = async (user: SignupInput): Promise<PublicUser> => {
 
 export const authRepository = {
     isEmailTaken,
+    findByEmail,
     createUser,
 };
