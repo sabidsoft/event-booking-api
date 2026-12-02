@@ -2,7 +2,7 @@ import AppError from "../../utils/AppError.js";
 import withTransaction from "../../utils/withTransaction.js";
 import { eventRepository } from "../event/event.repository.js";
 import { bookingRepository } from "./booking.repository.js";
-import type { Booking } from "./booking.repository.js";
+import type { Booking, UserBooking } from "./booking.repository.js";
 import type { CreateBookingInput } from "./booking.validation.js";
 
 const createBooking = async (
@@ -46,6 +46,11 @@ const createBooking = async (
     });
 };
 
+const getUserBookings = async (userId: number): Promise<UserBooking[]> => {
+    return bookingRepository.findByAttendee(userId);
+};
+
 export const bookingService = {
     createBooking,
+    getUserBookings,
 };

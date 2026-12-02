@@ -1,4 +1,5 @@
 import type { PoolClient } from "pg";
+import pool from "../../config/db.js";
 
 export type BookingStatus = "confirmed" | "cancelled";
 
@@ -11,6 +12,32 @@ export interface Booking {
     status: BookingStatus;
     created_at: Date;
     updated_at: Date;
+}
+
+export interface UserBooking {
+    id: number;
+    event: {
+        id: number;
+        title: string;
+        date: Date;
+        location: string;
+    };
+    tickets_booked: number;
+    total_price: string;
+    status: BookingStatus;
+    created_at: Date;
+}
+
+interface UserBookingRow {
+    id: number;
+    tickets_booked: number;
+    total_price: string;
+    status: BookingStatus;
+    created_at: Date;
+    event_id: number;
+    event_title: string;
+    event_date: Date;
+    event_location: string;
 }
 
 interface NewBooking {
@@ -42,6 +69,36 @@ const createBooking = async (
     return result.rows[0] as Booking;
 };
 
+const findByAttendee = async (attendeeId: number): Promise<UserBooking[]> => {
+    const result = await pool.query<UserBookingRow>(
+        `SELECT b.id, b.tickets_booked, b.total_price, b.status, b.created_at,
+                e.id AS event_id,
+                e.title AS event_title,
+                e.date AS event_date,
+                e.location AS event_location
+         FROM bookings b
+         JOIN events e ON e.id = b.event_id
+         WHERE b.attendee_id = $1
+         ORDER BY b.created_at DESC, b.id DESC`,
+        [attendeeId],
+    );
+
+    return result.rows.map((row) => ({
+        id: row.id,
+        event: {
+            id: row.event_id,
+            title: row.event_title,
+            date: row.event_date,
+            location: row.event_location,
+        },
+        tickets_booked: row.tickets_booked,
+        total_price: row.total_price,
+        status: row.status,
+        created_at: row.created_at,
+    }));
+};
+
 export const bookingRepository = {
     createBooking,
+    findByAttendee,
 };
