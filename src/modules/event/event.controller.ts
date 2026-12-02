@@ -21,6 +21,31 @@ const createEvent = async (req: Request, res: Response): Promise<void> => {
     });
 };
 
+const getAllEvents = async (req: Request, res: Response): Promise<void> => {
+    const search =
+        typeof req.query.search === "string" ? req.query.search.trim() : undefined;
+
+    const events = await eventService.getAllEvents(search);
+
+    sendResponse(res, {
+        statusCode: 200,
+        message: "Events retrieved successfully",
+        data: events,
+    });
+};
+
+const getEventById = async (req: Request, res: Response): Promise<void> => {
+    const event = await eventService.getEventById(Number(req.params.id));
+
+    sendResponse(res, {
+        statusCode: 200,
+        message: "Event retrieved successfully",
+        data: event,
+    });
+};
+
 export const eventController = {
     createEvent,
+    getAllEvents,
+    getEventById,
 };

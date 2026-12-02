@@ -16,8 +16,20 @@ export interface Event {
     updated_at: Date;
 }
 
+export interface EventWithOrganizer extends Event {
+    organizer: {
+        id: number;
+        name: string;
+        email: string;
+    };
+}
+
 const EVENT_COLUMNS = `id, title, description, category, date, location,
     total_seats, available_seats, price, organizer_id, created_at, updated_at`;
+
+const escapeLikePattern = (value: string): string => {
+    return value.replace(/[\\%_]/g, "\\$&");
+};
 
 const createEvent = async (
     event: CreateEventInput,
@@ -44,6 +56,51 @@ const createEvent = async (
     return result.rows[0] as Event;
 };
 
+const findAll = async (search?: string): Promise<Event[]> => {
+    if (!search) {
+        const result = await pool.query<Event>(
+            `SELECT ${EVENT_COLUMNS}
+             FROM events
+             ORDER BY created_at DESC, id DESC`,
+        );
+
+        return result.rows;
+    }
+
+    const result = await pool.query<Event>(
+        `SELECT ${EVENT_COLUMNS}
+         FROM events
+         WHERE title ILIKE $1 OR description ILIKE $1
+         ORDER BY created_at DESC, id DESC`,
+        [`%${escapeLikePattern(search)}%`],
+    );
+
+    return result.rows;
+};
+
+const findByIdWithOrganizer = async (
+    id: number,
+): Promise<EventWithOrganizer | undefined> => {
+    const result = await pool.query<EventWithOrganizer>(
+        `SELECT e.id, e.title, e.description, e.category, e.date, e.location,
+                e.total_seats, e.available_seats, e.price, e.organizer_id,
+                json_build_object(
+                    'id', u.id,
+                    'name', u.name,
+                    'email', u.email
+                ) AS organizer,
+                e.created_at, e.updated_at
+         FROM events e
+         JOIN users u ON u.id = e.organizer_id
+         WHERE e.id = $1`,
+        [id],
+    );
+
+    return result.rows[0];
+};
+
 export const eventRepository = {
     createEvent,
+    findAll,
+    findByIdWithOrganizer,
 };
