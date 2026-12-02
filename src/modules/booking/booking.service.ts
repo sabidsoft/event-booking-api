@@ -50,7 +50,55 @@ const getUserBookings = async (userId: number): Promise<UserBooking[]> => {
     return bookingRepository.findByAttendee(userId);
 };
 
+const cancelBooking = async (
+    bookingId: number,
+    userId: number,
+): Promise<Booking> => {
+    return withTransaction(async (client) => {
+        const booking = await bookingRepository.findByIdForUpdate(client, bookingId);
+
+        if (!booking) {
+            throw new AppError(404, "Booking not found");
+        }
+
+        if (booking.attendee_id !== userId) {
+            throw new AppError(403, "You can only cancel your own bookings");
+        }
+
+        if (booking.status === "cancelled") {
+            throw new AppError(409, "Booking is already cancelled");
+        }
+
+        const event = await eventRepository.findByIdForUpdate(
+            client,
+            booking.event_id,
+        );
+
+        if (!event) {
+            throw new AppError(404, "Event not found");
+        }
+
+        if (event.date.getTime() <= Date.now()) {
+            throw new AppError(400, "Cannot cancel a booking after the event has started");
+        }
+
+        const cancelledBooking = await bookingRepository.cancelBooking(
+            client,
+            booking.id,
+        );
+
+        await eventRepository.incrementAvailableSeats(
+            client,
+            event.id,
+            booking.tickets_booked,
+        );
+
+        return cancelledBooking;
+    });
+};
+
 export const bookingService = {
     createBooking,
     getUserBookings,
+    cancelBooking,
 };

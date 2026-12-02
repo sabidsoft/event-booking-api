@@ -35,7 +35,25 @@ const getUserBookings = async (req: Request, res: Response): Promise<void> => {
     });
 };
 
+const cancelBooking = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+        throw new AppError(401, "Authentication required");
+    }
+
+    const booking = await bookingService.cancelBooking(
+        Number(req.params.id),
+        req.user.id,
+    );
+
+    sendResponse(res, {
+        statusCode: 200,
+        message: "Booking cancelled successfully",
+        data: booking,
+    });
+};
+
 export const bookingController = {
     createBooking,
     getUserBookings,
+    cancelBooking,
 };

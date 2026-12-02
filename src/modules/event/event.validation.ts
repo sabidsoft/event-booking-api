@@ -33,14 +33,11 @@ export const createEventSchema = z.object({
         .max(99999999.99, "Price must be at most 99999999.99"),
 });
 
-const ID_ERROR = "Id must be a positive integer";
-
-export const idParamSchema = z.object({
-    id: z.coerce
-        .number({ error: ID_ERROR })
-        .int(ID_ERROR)
-        .positive(ID_ERROR)
-        .max(2147483647, ID_ERROR),
-});
+export const updateEventSchema = createEventSchema
+    .partial()
+    .refine((data) => Object.keys(data).length > 0, {
+        error: "At least one field must be provided for update",
+    });
 
 export type CreateEventInput = z.infer<typeof createEventSchema>;
+export type UpdateEventInput = z.infer<typeof updateEventSchema>;

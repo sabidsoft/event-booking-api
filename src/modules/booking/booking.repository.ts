@@ -98,7 +98,52 @@ const findByAttendee = async (attendeeId: number): Promise<UserBooking[]> => {
     }));
 };
 
+const findByIdForUpdate = async (
+    client: PoolClient,
+    id: number,
+): Promise<Booking | undefined> => {
+    const result = await client.query<Booking>(
+        `SELECT ${BOOKING_COLUMNS}
+         FROM bookings
+         WHERE id = $1
+         FOR UPDATE`,
+        [id],
+    );
+
+    return result.rows[0];
+};
+
+const cancelBooking = async (client: PoolClient, id: number): Promise<Booking> => {
+    const result = await client.query<Booking>(
+        `UPDATE bookings
+         SET status = 'cancelled',
+             updated_at = NOW()
+         WHERE id = $1
+         RETURNING ${BOOKING_COLUMNS}`,
+        [id],
+    );
+
+    return result.rows[0] as Booking;
+};
+
+const countConfirmedTickets = async (
+    client: PoolClient,
+    eventId: number,
+): Promise<number> => {
+    const result = await client.query<{ sold: number }>(
+        `SELECT COALESCE(SUM(tickets_booked), 0)::integer AS sold
+         FROM bookings
+         WHERE event_id = $1 AND status = 'confirmed'`,
+        [eventId],
+    );
+
+    return result.rows[0]?.sold ?? 0;
+};
+
 export const bookingRepository = {
     createBooking,
     findByAttendee,
+    findByIdForUpdate,
+    cancelBooking,
+    countConfirmedTickets,
 };

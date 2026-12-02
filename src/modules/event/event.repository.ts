@@ -1,6 +1,6 @@
 import type { PoolClient } from "pg";
 import pool from "../../config/db.js";
-import type { CreateEventInput } from "./event.validation.js";
+import type { CreateEventInput, UpdateEventInput } from "./event.validation.js";
 
 export interface Event {
     id: number;
@@ -27,6 +27,16 @@ export interface EventWithOrganizer extends Event {
 
 const EVENT_COLUMNS = `id, title, description, category, date, location,
     total_seats, available_seats, price, organizer_id, created_at, updated_at`;
+
+const UPDATABLE_COLUMNS: (keyof UpdateEventInput)[] = [
+    "title",
+    "description",
+    "category",
+    "date",
+    "location",
+    "total_seats",
+    "price",
+];
 
 const escapeLikePattern = (value: string): string => {
     return value.replace(/[\\%_]/g, "\\$&");
@@ -115,6 +125,47 @@ const findByIdForUpdate = async (
     return result.rows[0];
 };
 
+const updateEvent = async (
+    client: PoolClient,
+    id: number,
+    changes: UpdateEventInput,
+    availableSeats?: number,
+): Promise<Event> => {
+    const setClauses: string[] = [];
+    const values: unknown[] = [];
+
+    for (const column of UPDATABLE_COLUMNS) {
+        const value = changes[column];
+
+        if (value !== undefined) {
+            values.push(value);
+            setClauses.push(`${column} = $${values.length}`);
+        }
+    }
+
+    if (availableSeats !== undefined) {
+        values.push(availableSeats);
+        setClauses.push(`available_seats = $${values.length}`);
+    }
+
+    setClauses.push("updated_at = NOW()");
+    values.push(id);
+
+    const result = await client.query<Event>(
+        `UPDATE events
+         SET ${setClauses.join(", ")}
+         WHERE id = $${values.length}
+         RETURNING ${EVENT_COLUMNS}`,
+        values,
+    );
+
+    return result.rows[0] as Event;
+};
+
+const deleteEvent = async (client: PoolClient, id: number): Promise<void> => {
+    await client.query("DELETE FROM events WHERE id = $1", [id]);
+};
+
 const decrementAvailableSeats = async (
     client: PoolClient,
     id: number,
@@ -129,10 +180,27 @@ const decrementAvailableSeats = async (
     );
 };
 
+const incrementAvailableSeats = async (
+    client: PoolClient,
+    id: number,
+    seats: number,
+): Promise<void> => {
+    await client.query(
+        `UPDATE events
+         SET available_seats = available_seats + $1,
+             updated_at = NOW()
+         WHERE id = $2`,
+        [seats, id],
+    );
+};
+
 export const eventRepository = {
     createEvent,
     findAll,
     findByIdWithOrganizer,
     findByIdForUpdate,
+    updateEvent,
+    deleteEvent,
     decrementAvailableSeats,
+    incrementAvailableSeats,
 };

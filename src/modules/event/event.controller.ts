@@ -2,7 +2,7 @@ import type { Request, Response } from "express";
 import AppError from "../../utils/AppError.js";
 import sendResponse from "../../utils/sendResponse.js";
 import { eventService } from "./event.service.js";
-import type { CreateEventInput } from "./event.validation.js";
+import type { CreateEventInput, UpdateEventInput } from "./event.validation.js";
 
 const createEvent = async (req: Request, res: Response): Promise<void> => {
     if (!req.user) {
@@ -44,8 +44,42 @@ const getEventById = async (req: Request, res: Response): Promise<void> => {
     });
 };
 
+const updateEvent = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+        throw new AppError(401, "Authentication required");
+    }
+
+    const event = await eventService.updateEvent(
+        Number(req.params.id),
+        req.user.id,
+        req.body as UpdateEventInput,
+    );
+
+    sendResponse(res, {
+        statusCode: 200,
+        message: "Event updated successfully",
+        data: event,
+    });
+};
+
+const deleteEvent = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+        throw new AppError(401, "Authentication required");
+    }
+
+    await eventService.deleteEvent(Number(req.params.id), req.user.id);
+
+    sendResponse(res, {
+        statusCode: 200,
+        message: "Event deleted successfully",
+        data: null,
+    });
+};
+
 export const eventController = {
     createEvent,
     getAllEvents,
     getEventById,
+    updateEvent,
+    deleteEvent,
 };
